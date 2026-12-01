@@ -1,0 +1,23 @@
+{
+  "cash": 10000.0,
+  "side": 0,
+  "units": 0.0,
+  "entry": 0.0,
+  "peak": 10000.0,
+  "equity": 10000.0,
+  "paused": false,
+  "pending": 0,
+  "last_date": "2026-11-30",
+  "trades": [],
+  "history": [
+    {
+      "date": "2026-11-30",
+      "price": 3665.8,
+      "signal": 0,
+      "position": 0,
+      "equity": 10000.0,
+      "paused": false,
+      "logged_at": "2026-12-01T13:06:13.022082+00:00"
+    }
+  ]
+}
