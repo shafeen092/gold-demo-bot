@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Gold Demo Bot</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#232a36;--text:#f2f4f8;--dim:#8d97a8;--gold:#f0bc4a;--up:#35d39a;--down:#ff6b6b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding:16px 16px 100px;max-width:480px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{font-size:20px}h1 span{color:var(--gold)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+#refresh{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:7px 15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:12px}
+.hero{background:linear-gradient(145deg,#2a2314,#151922 65%);border-color:#4a3c1c}
+.label{color:var(--dim);font-size:13px}
+.big{font-size:38px;font-weight:700;letter-spacing:-1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:0}.grid{margin-bottom:12px}
+.val{font-size:19px;font-weight:650;margin-top:4px}
+.up{color:var(--up)}.down{color:var(--down)}.gold{color:var(--gold)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0;padding-bottom:0}.row:first-child{padding-top:0}.right{text-align:right}
+.empty{text-align:center;color:var(--dim);padding:20px 4px}
+svg{width:100%;height:120px;margin-top:10px;display:block}
+.note{border-radius:14px;padding:11px 14px;margin-bottom:12px;background:#33270f;color:#ffd98a;font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px;background:#11141bf2;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:150px;padding:10px;border-radius:14px;color:var(--dim)}
+nav button.on{background:#2a2314;color:var(--gold);font-weight:650}
+.page{display:none}.page.on{display:block}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><h1><span>●</span> Gold Demo Bot</h1><button id="refresh">↻ Refresh</button></header>
+<div id="msg" class="note" hidden></div>
+
+<section id="home" class="page on">
+  <div class="card hero"><div class="label">Virtual balance (pretend money)</div><div class="big" id="equity">—</div><div id="pnl" class="label">Loading…</div></div>
+  <div class="grid">
+    <div class="card"><div class="label">Open position</div><div class="val" id="position">—</div></div>
+    <div class="card"><div class="label">Bot's next target</div><div class="val" id="target">—</div></div>
+    <div class="card"><div class="label">New trades</div><div class="val" id="paused">—</div></div>
+    <div class="card"><div class="label">Trades opened</div><div class="val" id="count">—</div></div>
+  </div>
+  <div class="card"><div class="label">Balance over time</div><div id="chart"></div></div>
+  <div class="card"><div class="label">Last price data</div><div class="val" id="date">—</div><div class="label" id="logged"></div></div>
+</section>
+
+<section id="trades" class="page"><div class="card" id="tradeList"></div></section>
+<section id="log" class="page"><div class="card" id="logList"></div></section>
+
+<div class="label" style="text-align:center">Simulation only. Uses gold futures data, not spot XAU/USD. Not trading advice. The strategy failed its backtest.</div>
+
+<nav><button class="on" data-p="home">Home</button><button data-p="trades">Trades</button><button data-p="log">Daily log</button></nav>
+
+<script>
+const URL_DATA="https://raw.githubusercontent.com/shafeen092/gold-demo-bot/main/state.json";
+const $=id=>document.getElementById(id);
+const money=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const NAMES={"1":"Buy","-1":"Sell","0":"Stay out"};
+const CLS={"1":"up","-1":"down","0":"gold"};
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function row(a,b,c,d,cls){const r=el("div","row"),l=el("div"),x=el("div","right");l.append(el("div",cls,a),el("div","label",b));x.append(el("div","",c),el("div","label",d));r.append(l,x);return r}
+function fill(box,rows,empty){box.replaceChildren(...(rows.length?rows:[el("div","empty",empty)]))}
+function chart(h){
+  if(h.length<2){$("chart").replaceChildren(el("div","empty","The chart appears after 2 days of records."));return}
+  const v=h.map(x=>Number(x.equity)),lo=Math.min(...v),hi=Math.max(...v),span=hi-lo||1;
+  const pts=v.map((y,i)=>(i/(v.length-1)*300).toFixed(1)+","+(hi===lo?60:108-(y-lo)/span*96).toFixed(1)).join(" ");
+  $("chart").innerHTML='<svg viewBox="0 0 300 120" preserveAspectRatio="none"><polyline fill="none" stroke="#f0bc4a" stroke-width="2.5" vector-effect="non-scaling-stroke" points="'+pts+'"/></svg>';
+  const f=el("div","row");f.append(el("span","label","Low "+money(lo)),el("span","label","High "+money(hi)));$("chart").append(f);
+}
+function render(s){
+  const diff=s.equity-10000;
+  $("equity").textContent=money(s.equity);
+  $("pnl").textContent=(diff>0?"▲ +":diff<0?"▼ −":"")+money(Math.abs(diff))+" ("+(diff/100).toFixed(2)+"%) since start";
+  $("pnl").className=diff>0?"up":diff<0?"down":"label";
+  $("position").textContent={"1":"Buy","-1":"Sell","0":"None"}[s.side];$("position").className="val "+CLS[s.side];
+  $("target").textContent=NAMES[s.pending]||"—";$("target").className="val "+(CLS[s.pending]||"");
+  $("paused").textContent=s.paused?"Paused":"Allowed";$("paused").className="val "+(s.paused?"down":"up");
+  $("count").textContent=s.trades.filter(t=>t.action!=="CLOSE").length;
+  $("date").textContent=s.last_date||"—";
+  const last=s.history[s.history.length-1];
+  $("logged").textContent=last?"Recorded "+new Date(last.logged_at.replace(/(\.\d{3})\d+/,"$1")).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):"";
+  chart(s.history);
+  fill($("tradeList"),[...s.trades].reverse().map(t=>row({BUY:"Opened buy",SELL:"Opened sell",CLOSE:"Closed position"}[t.action]||t.action,t.date,money(t.price),"Fee "+money(t.fee),t.action==="BUY"?"up":t.action==="SELL"?"down":"gold")),"No trades yet. The bot is waiting for its rules to match.");
+  fill($("logList"),[...s.history].reverse().map(h=>row("Target: "+NAMES[h.signal],h.date,money(h.equity),"Gold "+money(h.price),CLS[h.signal])),"No records yet.");
+  const old=(Date.now()-Date.parse(s.last_date))/864e5>5;
+  $("msg").hidden=!old;$("msg").textContent="The price data is more than 5 days old. Check the Actions tab on GitHub.";
+}
+async function load(){
+  $("refresh").textContent="Loading…";
+  try{
+    const r=await fetch(URL_DATA+"?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error("GitHub returned "+r.status);
+    render(await r.json());
+  }catch(e){if($("equity").textContent==="—")$("pnl").textContent="No data loaded";$("msg").hidden=false;$("msg").textContent="Couldn't load the bot's record. Check your internet and tap Refresh. ("+e.message+")"}
+  $("refresh").textContent="↻ Refresh";
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button,.page").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");$(b.dataset.p).classList.add("on");scrollTo(0,0)});
+$("refresh").onclick=load;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+load();
+</script>
+</body>
+</html>
