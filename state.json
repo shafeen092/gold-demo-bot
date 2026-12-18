@@ -7,7 +7,7 @@
   "equity": 10000.0,
   "paused": false,
   "pending": 0,
-  "last_date": "2026-12-16",
+  "last_date": "2026-12-17",
   "trades": [],
   "history": [
     {
@@ -126,6 +126,15 @@
       "equity": 10000.0,
       "paused": false,
       "logged_at": "2026-12-17T08:46:03.609148+00:00"
+    },
+    {
+      "date": "2026-12-17",
+      "price": 3734.6,
+      "signal": 0,
+      "position": 0,
+      "equity": 10000.0,
+      "paused": false,
+      "logged_at": "2026-12-18T08:40:43.099487+00:00"
     }
   ]
 }
