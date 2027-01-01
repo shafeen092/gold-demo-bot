@@ -6,8 +6,8 @@
   "peak": 10304.99052453644,
   "equity": 10300.15,
   "paused": false,
-  "pending": 0,
-  "last_date": "2026-12-30",
+  "pending": -1,
+  "last_date": "2026-12-31",
   "trades": [
     {
       "date": "2026-12-24",
@@ -220,6 +220,15 @@
       "equity": 10300.15,
       "paused": false,
       "logged_at": "2026-12-31T09:46:22.332462+00:00"
+    },
+    {
+      "date": "2026-12-31",
+      "price": 3596.7,
+      "signal": -1,
+      "position": 0,
+      "equity": 10300.15,
+      "paused": false,
+      "logged_at": "2027-01-01T10:05:02.666171+00:00"
     }
   ]
 }
